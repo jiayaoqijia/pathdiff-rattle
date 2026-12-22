@@ -1,0 +1,94 @@
+-- Copyright 2026 The pathdiff-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.pathdiff.crate.needs use diff_paths-loop-a-preserved-goal, diff_paths-returns-else-eq-goal
+from Rattle.pathdiff.specs.Laws use part_render, render_append, step_dot, step_same, step_up, ups_suc, walk_parted
+from std.List use append-nil, append_assoc, ◌∷◌, ◌++◌, []
+from Rattle.std.specs.System.Path.Parts use Text, joined, left
+from std.Path use refl, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.pathdiff.specs use render, ups
+from native.Bool use eqb
+from native.List use length
+from Prim.Native.Nat use suc
+from std.Bool use true, false
+from std.Logic use inl, inr, ◌⊎◌
+
+pub ruleset default_tactic = (auto, part_render, render_append, ups_suc, append-nil, append_assoc)
+
+pub diff_paths-returns-else-eq {𝓁} : diff_paths-returns-else-eq-goal {𝓁}
+diff_paths-returns-else-eq known =
+    let a_is : (t : Text) × (left known.loop-a.ita ≡ t ∷ left known.borrow-next.new) × (t ≡ known.as_bytes-a_text.result.now)
+          × (t ≡ known.as_os_str-else-eq.result.bytes.now) =
+        grind_qf only (known.next-a.ensures.value, known.in-Some-a.is, known.as_os_str.ensures.value,
+          known.as_os_str-else-eq.ensures.value, known.as_bytes-a_text.ensures.value) in
+    let b_is : (t : Text) × (left known.loop-a.itb ≡ t ∷ left known.borrow-next-2.new) × (t ≡ known.as_bytes-b_text.result.now) =
+        grind_qf only (known.next-b.ensures.value, known.in-Some-b.is, known.as_os_str-in-Some.ensures.value,
+          known.as_bytes-b_text.ensures.value) in
+    let differ : (known.loop-a.started ≡ true) ⊎ (list_eq eqb a_is.0 b_is.0 ≡ false) =
+        elim known.not-then-not-started.branch [
+          | inl way ↦ inl way.if-not-started.is
+          | inr way ↦ inr (grind_qf only (way.eq.ensures.value, way.if-eq.is, a_is.2, b_is.2))
+        ] in
+    let dot : list_eq eqb b_is.0 [ 46 ] ≡ false =
+        grind_qf only (known.eq-else-not-started.ensures.value, known.if-eq-else-not-started.is, b_is.2) in
+    let dots : list_eq eqb b_is.0 [ 46, 46 ] ≡ false =
+        grind_qf only (known.eq-else-eq.ensures.value, known.if-eq-else-eq.is, b_is.2) in
+    let walked = walk_parted known.loop-a.started a_is.0 b_is.0 (left known.borrow-next.new) (left known.borrow-next-2.new)
+        differ dot dots in
+    let pushed : known.borrow-parted.new.bytes
+          ≡ render known.loop-a.out.bytes (ups (suc (length (left known.borrow-next-2.new))) ++ a_is.0 ∷ left known.borrow-next.new) =
+        rw a_is.3 known.parted.ensures.value in
+    known.loop-a.invariant ∙ rw (a_is.1, b_is.1, walked, pushed) refl
+
+pub diff_paths-loop-a-preserved {𝓁} : diff_paths-loop-a-preserved-goal {𝓁}
+diff_paths-loop-a-preserved known =
+    elim known.match-a.branch [
+      | inl way ↦
+          let a_none : (left known.loop-a.ita ≡ []) × (left known.borrow-next.new ≡ []) =
+              grind_qf only (known.next-a.ensures.value, way.in-None.is) in
+          let b_is : (t : Text) × (left known.loop-a.itb ≡ t ∷ left known.borrow-next-2.new) =
+              grind_qf only (known.next-b.ensures.value, way.in-Some.is) in
+          let pushed : known.match-a.out.bytes ≡ joined known.loop-a.out.bytes [ 46, 46 ] =
+              rw way.out-is way.push.ensures.value in
+          rw (a_none.1) (step_up _ known.loop-a.out.bytes known.match-a.out.bytes b_is.0 known.loop-a.started
+            known.match-a.started (left known.borrow-next-2.new)
+            (rw (a_none.0, b_is.1) at known.loop-a.invariant) pushed)
+      | inr way ↦
+          let a_is : (t : Text) × (left known.loop-a.ita ≡ t ∷ left known.borrow-next.new) × (t ≡ way.as_bytes-a_text.result.now) =
+              grind_qf only (known.next-a.ensures.value, way.in-Some-a.is, way.as_os_str.ensures.value,
+                way.as_bytes-a_text.ensures.value) in
+          let b_is : (t : Text) × (left known.loop-a.itb ≡ t ∷ left known.borrow-next-2.new) × (t ≡ way.as_bytes-b_text.result.now) =
+              grind_qf only (known.next-b.ensures.value, way.in-Some-b.is, way.as_os_str-in-Some.ensures.value,
+                way.as_bytes-b_text.ensures.value) in
+          let before = rw (a_is.1, b_is.1) at known.loop-a.invariant in
+          elim way.after-if-not-started.branch [
+            | inl here ↦
+                let same : list_eq eqb a_is.0 b_is.0 ≡ true =
+                    grind_qf only (here.eq.ensures.value, here.if-eq.is, a_is.2, b_is.2) in
+                let start : known.match-a.started ≡ false = way.started-is ∙ here.started-is ∙ here.if-not-started.is in
+                let kept : known.match-a.out ≡ known.loop-a.out = way.out-is ∙ here.out-is in
+                rw (start, kept) (step_same _ known.loop-a.out.bytes a_is.0 b_is.0 (left known.borrow-next.new)
+                  (left known.borrow-next-2.new) (rw here.if-not-started.is at before) same)
+            | inr here ↦
+                let differ : (known.loop-a.started ≡ true) ⊎ (list_eq eqb a_is.0 b_is.0 ≡ false) =
+                    elim here.not-then-not-started.branch [
+                      | inl w ↦ inl w.if-not-started.is
+                      | inr w ↦ inr (grind_qf only (w.eq.ensures.value, w.if-eq.is, a_is.2, b_is.2))
+                    ] in
+                let dot : list_eq eqb b_is.0 [ 46 ] ≡ true =
+                    grind_qf only (here.eq-else-not-started.ensures.value, here.if-eq-else-not-started.is, b_is.2) in
+                let start : known.match-a.started ≡ true = way.started-is ∙ here.started-is in
+                let pushed : known.match-a.out.bytes ≡ joined known.loop-a.out.bytes a_is.0 =
+                    grind_qf only (way.out-is, here.out-is, here.push-then-eq.ensures.value, way.as_os_str.ensures.value,
+                      way.as_bytes-a_text.ensures.value, a_is.2) in
+                rw start (step_dot _ known.loop-a.out.bytes known.match-a.out.bytes a_is.0 b_is.0 known.loop-a.started
+                  (left known.borrow-next.new) (left known.borrow-next-2.new) before differ dot pushed)
+          ]
+    ]

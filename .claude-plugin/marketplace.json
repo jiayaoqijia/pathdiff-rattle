@@ -1,0 +1,15 @@
+{
+  "name": "pathdiff-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Use pathdiff-rattle, the relative path from one path to another for Rattle, proved against a definition over the components of the two paths.",
+  "plugins": [
+    {
+      "name": "pathdiff-rattle",
+      "source": "./",
+      "description": "Use pathdiff-rattle, the relative path from one path to another for Rattle, proved against a definition over the components of the two paths."
+    }
+  ]
+}

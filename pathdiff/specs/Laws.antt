@@ -1,0 +1,66 @@
+-- Copyright 2026 The pathdiff-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Laws of the definition, for the proofs and for callers.
+from Prim.Native.Nat use suc, ℕ
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.pathdiff.specs.Diff use onto_built, put, render, ups, walk
+from native.Bool use eqb
+from native.List use length
+from std.Bool use Bool, false, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from Rattle.std.specs.System.Path.Parts use Text, joined
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Path use refl, ◌≡◌
+
+-- Pushing two lists of components is pushing one, then the other.
+pub render_append : (built : Text) (xs ys : List Text) → render built (xs ++ ys) ≡ render (render built xs) ys
+render_append built [] ys = refl
+render_append built (x ∷ xs) ys = render_append (joined built x) xs ys
+
+-- One `..` more is one more at the front.
+pub ups_suc : (n : ℕ) → ups (suc n) ≡ [ 46, 46 ] ∷ ups n
+unfolding native.List.replicate
+ups_suc n = refl
+
+-- The answer where the two paths part: `..` for each component of the base that is left, then the rest of the path.
+pub part_render : (built a : Text) (n : ℕ) (xs : List Text)
+    → render built (ups (suc n) ++ a ∷ xs) ≡ render (joined (render (joined built [ 46, 46 ]) (ups n)) a) xs
+part_render built a n xs = rw (ups_suc n) (render_append (joined built [ 46, 46 ]) (ups n) (a ∷ xs))
+
+-- Where the two lists part: the rest of the base turns into `..`, and the rest of the path follows.
+pub walk_parted : (started : Bool) (a b : Text) (xs bs : List Text)
+    → (started ≡ true) ⊎ (list_eq eqb a b ≡ false) → list_eq eqb b [ 46 ] ≡ false → list_eq eqb b [ 46, 46 ] ≡ false
+    → walk started (a ∷ xs) (b ∷ bs) ≡ some (ups (suc (length bs)) ++ a ∷ xs)
+walk_parted started a b xs bs differ dot dots = grind_qf (differ, dot, dots)
+
+-- With nothing left of the path, each component of the base is a `..`.
+pub walk_none_left : (started : Bool) (bs : List Text) → walk started [] bs ≡ some (ups (length bs))
+unfolding native.List.replicate
+walk_none_left _ [] = refl
+walk_none_left _ (_ ∷ _) = refl
+
+-- A step of the loop where the path has ended and the base has not: it pushes a `..`.
+pub step_up : (whole : Option Text) (out out' t : Text) (started started' : Bool) (bs : List Text)
+    → whole ≡ onto_built out (walk started [] (t ∷ bs)) → out' ≡ joined out [ 46, 46 ]
+    → whole ≡ onto_built out' (walk started' [] bs)
+step_up whole out out' t started started' bs before pushed =
+    grind only (before, pushed, walk_none_left started (t ∷ bs), walk_none_left started' bs, ups_suc (length bs))
+
+-- A step where the two components are the same, before the paths part: it passes over them.
+pub step_same : (whole : Option Text) (out a b : Text) (xs bs : List Text)
+    → whole ≡ onto_built out (walk false (a ∷ xs) (b ∷ bs)) → list_eq eqb a b ≡ true
+    → whole ≡ onto_built out (walk false xs bs)
+step_same whole out a b xs bs before same = grind_qf only (before, same)
+
+-- A step where the base has a `.`: it pushes the component of the path.
+pub step_dot : (whole : Option Text) (out out' a b : Text) (started : Bool) (xs bs : List Text)
+    → whole ≡ onto_built out (walk started (a ∷ xs) (b ∷ bs))
+    → (started ≡ true) ⊎ (list_eq eqb a b ≡ false) → list_eq eqb b [ 46 ] ≡ true → out' ≡ joined out a
+    → whole ≡ onto_built out' (walk true xs bs)
+step_dot whole out out' a b started xs bs before differ dot pushed = grind_qf only (before, differ, dot, pushed, put_onto a out (walk true xs bs))
+  where
+    put_onto : (a out : Text) (w : Option (List Text)) → onto_built out (put a w) ≡ onto_built (joined out a) w
+    put_onto a out none = refl
+    put_onto a out (some _) = refl

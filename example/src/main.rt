@@ -1,0 +1,40 @@
+// Copyright 2026 The pathdiff-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Shows paths the way a tool prints them for its user: relative to the folder the user is in where that can be done,
+// and whole where it can't. `shown` is proved; `main` prints.
+#![targets("x86_64-linux")]
+
+use pathdiff::diff_paths;
+use std::path::{Path, PathBuf};
+
+ghost { from Rattle.pathdiff.specs use answer };
+ghost { from std.Option use none, some };
+
+/// `path` as seen from `folder`, or `path` itself if there is no way there from `folder`
+#[total]
+fn shown(path: &Path, folder: &Path) -> PathBuf
+    ensures relative { (it : _) → answer path.bytes.now folder.bytes.now ≡ some it → result.bytes ≡ it }
+    ensures whole { answer path.bytes.now folder.bytes.now ≡ none → result.bytes ≡ path.bytes.now }
+{
+    match diff_paths(path, folder) {
+        Some(it) => it,
+        None => path.to_path_buf(),
+    }
+}
+
+#[unconfined]
+fn main() {
+    let folder = Path::new("/work/game/src/engine");
+    let files = ["/work/game/src/engine/main.rs", "/work/game/src/lib/util.rs", "/etc/hosts", "/work/game/src/engine"];
+    for file in files {
+        println!("{} from {}: {}", file, "/work/game/src/engine", shown(Path::new(file), folder).display());
+    }
+    // From a relative folder, an absolute path stays whole, and a `..` where the two part leaves no answer.
+    println!("{}", shown(Path::new("/tmp/x"), Path::new("build")).display());
+    println!("{}", shown(Path::new("a/b"), Path::new("../c")).display());
+    match diff_paths(Path::new("a/b"), Path::new("../c")) {
+        Some(it) => println!("a/b from ../c: {}", it.display()),
+        None => println!("a/b from ../c: none"),
+    }
+}

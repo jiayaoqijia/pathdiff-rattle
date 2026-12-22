@@ -1,0 +1,101 @@
+// Copyright 2026 The pathdiff-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The path from one path to another, as `../b` is from `a` to `b`, found from their components alone.
+//!
+//! This follows `diff_paths` of the crate pathdiff 0.2.3, which says of itself: "Copyright 2012-2015 The Rust Project
+//! Developers", under the Apache License 2.0 or the MIT license, and "Adapted from rustc's path_relative_from". Their
+//! texts are in `licenses/pathdiff`.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::ffi::OsStr;
+use std::path::{Component, Components, Path, PathBuf};
+
+ghost { from Rattle.std.specs.System.Path.Parts use left };
+ghost { from std.Option use none, some };
+ghost { from Prim.Native.Nat use suc };
+
+/// The path that leads from `base` to `path`, so that `base.join(result)` names `path`, found without asking the file
+/// system. If only `path` is absolute, it is the answer. If only `base` is, or if `base` has a `..` where the two part,
+/// there is none.
+pub fn diff_paths(path: &Path, base: &Path) -> Option<PathBuf>
+    ensures { elim result [ Some it ↦ specs.answer path.bytes.now base.bytes.now ≡ some it.bytes | None ↦ specs.answer path.bytes.now base.bytes.now ≡ none ] }
+{
+    if path.is_absolute() != base.is_absolute() {
+        if path.is_absolute() {
+            return Some(path.to_path_buf());
+        }
+        return None;
+    }
+    let mut ita = path.components();
+    let mut itb = base.components();
+    let mut out = PathBuf::new();
+    let mut started = false;
+    loop {
+        let a = ita.next();
+        let b = itb.next();
+        match a {
+            None => match b {
+                None => return Some(out),
+                Some(_) => {
+                    out.push("..");
+                    started = true;
+                }
+            },
+            Some(a) => match b {
+                None => {
+                    out.push(a);
+                    rest(&mut out, ita);
+                    return Some(out);
+                }
+                Some(b) => {
+                    let a_text = a.as_os_str().as_bytes();
+                    let b_text = b.as_os_str().as_bytes();
+                    if !started && a_text == b_text {
+                    } else if b_text == b"." {
+                        out.push(a);
+                        started = true;
+                    } else if b_text == b".." {
+                        return None;
+                    } else {
+                        parted(&mut out, a.as_os_str(), ita, itb);
+                        return Some(out);
+                    }
+                }
+            },
+        }
+    }
+}
+
+/// Where the paths part: a `..` for this component of the base and each one after it, then this component of the path
+/// and the rest of it.
+fn parted(out: &mut PathBuf, a: &OsStr, ita: Components<'_>, itb: Components<'_>)
+    ensures { out.new.bytes ≡ specs.render out.old.bytes (specs.ups (suc (length (left itb))) ++ a.bytes.now ∷ left ita) }
+{
+    out.push("..");
+    ups(out, itb);
+    out.push(a);
+    rest(out, ita);
+}
+
+/// Pushes the components that are left.
+fn rest(out: &mut PathBuf, components: Components<'_>)
+    ensures { out.new.bytes ≡ specs.render out.old.bytes (left components) }
+{
+    let mut components = components;
+    while let Some(component) = components.next() {
+        out.push(component);
+    }
+}
+
+/// Pushes a `..` for each component that is left.
+fn ups(out: &mut PathBuf, components: Components<'_>)
+    ensures { out.new.bytes ≡ specs.render out.old.bytes (specs.ups (length (left components))) }
+{
+    let mut components = components;
+    while let Some(_) = components.next() {
+        out.push("..");
+    }
+}

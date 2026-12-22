@@ -1,0 +1,37 @@
+-- Copyright 2026 The pathdiff-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What each loop keeps, and why it ends.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.pathdiff.crate.given use diff_paths-given, rest-given, ups-given
+from Rattle.pathdiff.specs use answer, onto_built, render, walk
+from Rattle.pathdiff.specs use ups as ups_of
+from Rattle.std.specs.System.Path.Parts use left
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub diff_paths {𝓁} : diff_paths-given {𝓁, _}
+diff_paths = record {
+  loop-a = λ now.
+    answer now.args.path.bytes.now now.args.base.bytes.now
+      ≡ onto_built now.out.bytes (walk now.started (left now.ita) (left now.itb));
+  loop-a-measure = λ now. length (left now.ita) + length (left now.itb);
+}
+
+abbrev pub rest {𝓁} : rest-given {𝓁, _}
+rest = record {
+  loop-components = λ now.
+    render now.out.old.bytes (left now.components) ≡ render now.args.out.old.bytes (left now.args.components);
+  loop-components-measure = λ now. length (left now.components);
+}
+
+abbrev pub ups {𝓁} : ups-given {𝓁, _}
+ups = record {
+  loop-components = λ now.
+    render now.out.old.bytes (ups_of (length (left now.components)))
+      ≡ render now.args.out.old.bytes (ups_of (length (left now.args.components)));
+  loop-components-measure = λ now. length (left now.components);
+}

@@ -1,0 +1,55 @@
+-- Copyright 2026 The pathdiff-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The path from a base to a path. Both are seen as their components, as Rattle's `std::path` reads them on Linux: `/`
+-- for the root, `.` at the very start, `..`, and the names between separators, with empty ones and other `.` left out.
+-- The crate walks the two lists together, and this definition walks them in the same way.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.std.specs.System.Path.Parts use Text, components, has_root, joined
+from native.Bool use eqb
+from native.List use length, replicate
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+
+-- `..`, so many times
+abbrev pub ups : ℕ → List Text
+ups n = replicate n [ 46, 46 ]
+
+-- One component more at the front, if there is an answer
+abbrev pub put : Text → Option (List Text) → Option (List Text)
+put a none = none
+put a (some rest) = some (a ∷ rest)
+
+-- The components of the answer, or none. `started` says whether any is known yet: until then, equal components are
+-- passed over. A `.` in the base stands for nothing, and a `..` in it can't be undone.
+abbrev pub walk : (started : Bool) → List Text → List Text → Option (List Text)
+walk _ [] [] = some []
+walk _ [] (_ ∷ bs) = some (ups (suc (length bs)))
+walk _ (a ∷ xs) [] = some (a ∷ xs)
+walk started (a ∷ xs) (b ∷ bs) =
+    cond (not started && list_eq eqb a b) (walk false xs bs)
+      (cond (list_eq eqb b [ 46 ]) (put a (walk true xs bs))
+        (cond (list_eq eqb b [ 46, 46 ]) none (some (ups (suc (length bs)) ++ a ∷ xs))))
+
+-- The path that these components make when they are pushed onto a `PathBuf` in turn
+abbrev pub render : Text → List Text → Text
+render built [] = built
+render built (c ∷ cs) = render (joined built c) cs
+
+-- The same, onto a path that is built already
+abbrev pub onto_built : Text → Option (List Text) → Option Text
+onto_built _ none = none
+onto_built built (some cs) = some (render built cs)
+
+abbrev pub rendered : Option (List Text) → Option Text
+rendered it = onto_built [] it
+
+-- The answer. If only the path is absolute, it is the answer as it is; if only the base is, there is none.
+abbrev pub answer : (path base : Text) → Option Text
+answer path base =
+    cond (has_root path)
+      (cond (has_root base) (rendered (walk false (components path) (components base))) (some path))
+      (cond (has_root base) none (rendered (walk false (components path) (components base))))

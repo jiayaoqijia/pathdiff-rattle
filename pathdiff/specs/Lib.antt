@@ -1,0 +1,9 @@
+-- Copyright 2026 The pathdiff-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The definition of the answer, and laws about it.
+
+pub mod Diff
+pub mod Laws
+
+pub from Diff use *

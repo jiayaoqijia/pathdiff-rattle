@@ -1,0 +1,12 @@
+{
+  "name": "pathdiff-rattle",
+  "version": "0.1.0",
+  "description": "Use pathdiff-rattle, the relative path from one path to another for Rattle, proved against a definition over the components of the two paths.",
+  "author": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/jiayaoqijia/pathdiff-rattle",
+  "repository": "https://github.com/jiayaoqijia/pathdiff-rattle"
+}
